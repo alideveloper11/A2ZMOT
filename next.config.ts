@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ['b8wdlfv3hm.preview.c35.airoapp.ai'],
   /* config options here */
   images: {
     qualities: [75, 90],
