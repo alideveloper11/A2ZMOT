@@ -1,4 +1,5 @@
-// Set SITE_URL to the public origin when deploying the website.
+import { serverConfig } from "@/lib/server-config";
+// Set siteUrl in config/server-settings.json to the public website origin.
 export const siteUrl = new URL(
-  process.env.SITE_URL || "http://localhost:3000",
+  serverConfig.siteUrl || "http://localhost:3000",
 ).origin;
