@@ -1,3 +1,4 @@
+import { serverConfig } from "@/lib/server-config";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -14,9 +15,9 @@ export const SESSION_TTL = 8 * 60 * 60;
 type AdminSession = { userId?: string; username?: string; credentialVersion?: string; expiresAt?: number };
 
 export function getAdminConfig() {
-  const secret = process.env.ADMIN_SESSION_SECRET;
+  const secret = serverConfig.adminSessionSecret;
   if (!secret || secret.length < 32) {
-    throw new Error("Admin session secret is not configured. Run npm run admin:setup.");
+    throw new Error("Set adminSessionSecret in config/server-settings.json (at least 32 characters).");
   }
   return { secret };
 }

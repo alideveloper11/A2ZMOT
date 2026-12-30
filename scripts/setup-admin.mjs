@@ -1,16 +1,14 @@
-import nextEnv from "@next/env";
+import serverConfig from "../config/server-settings.json" with { type: "json" };
 import { randomBytes, randomUUID, scrypt } from "node:crypto";
-import { readFile, writeFile, chmod } from "node:fs/promises";
-import { resolve } from "node:path";
+import { writeFile, chmod } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import pg from "pg";
 
-nextEnv.loadEnvConfig(process.cwd());
 const migrate = process.argv.includes("--migrate-existing");
 const reset = process.argv.includes("--reset");
-const username = process.argv.slice(2).find(value => !value.startsWith("--")) || (migrate ? process.env.ADMIN_USERNAME : "admin");
-const path = resolve(".env.local");
+const username = process.argv.slice(2).find(value => !value.startsWith("--")) || (migrate ? serverConfig.legacyAdminUsername : "admin");
+const path = new URL("../config/server-settings.json", import.meta.url);
 let client;
 
 async function choosePassword() {
@@ -34,17 +32,15 @@ async function choosePassword() {
 
 try {
   if (!username || !/^[a-zA-Z0-9_.-]{3,64}$/.test(username)) throw new Error("USERNAME");
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE");
-  let existing = "";
-  try { existing = await readFile(path, "utf8"); } catch (error) { if (error.code !== "ENOENT") throw error; }
-  client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+  if (!serverConfig.databaseUrl) throw new Error("DATABASE");
+  client = new pg.Client({ connectionString: serverConfig.databaseUrl, connectionTimeoutMillis: 5000 });
   await client.connect();
   await client.query("BEGIN");
   const found = (await client.query("SELECT password_hash FROM users WHERE username = $1", [username])).rows[0];
   let password;
   let hash;
   if (migrate) {
-    hash = process.env.ADMIN_PASSWORD_HASH;
+    hash = serverConfig.legacyAdminPasswordHash;
     if (!hash || !/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/.test(hash)) throw new Error("LEGACY");
     if (found && found.password_hash !== hash) throw new Error("EXISTS");
   } else {
@@ -62,28 +58,30 @@ try {
   } else if (!found) {
     await client.query("INSERT INTO users (id, username, password_hash) VALUES ($1, $2, $3)", [randomUUID(), username, hash]);
   }
-  let content = existing;
-  if (migrate) content = content.replace(/^\s*(?:export\s+)?ADMIN_(?:USERNAME|PASSWORD_HASH)\s*=.*(?:\r?\n|$)/gm, "");
-  if (!process.env.ADMIN_SESSION_SECRET) content += `${content.endsWith("\n") || !content ? "" : "\n"}ADMIN_SESSION_SECRET=${randomBytes(48).toString("base64url")}\n`;
-  else if (process.env.ADMIN_SESSION_SECRET.length < 32) throw new Error("SECRET");
-  if (content !== existing) {
-    await writeFile(path, content, { mode: 0o600 });
+  if (serverConfig.adminSessionSecret && serverConfig.adminSessionSecret.length < 32) throw new Error("SECRET");
+  if (migrate || !serverConfig.adminSessionSecret) {
+    if (migrate) {
+      serverConfig.legacyAdminUsername = "";
+      serverConfig.legacyAdminPasswordHash = "";
+    }
+    serverConfig.adminSessionSecret ||= randomBytes(48).toString("base64url");
+    await writeFile(path, JSON.stringify(serverConfig, null, 2) + "\n", { mode: 0o600 });
     await chmod(path, 0o600);
   }
   await client.query("COMMIT");
   console.log(migrate ? `Admin ${username} migrated to the users table. Use your existing normal password; old sessions are invalidated.` : `Admin ${username} ${reset ? "password updated" : "created"} in the users table.\n\nUsername: ${username}\nPassword: ${password}\n\nEnter this normal password on /admin/login, never the database hash. Save it securely.`);
-  console.log("Restart the server if its session secret or environment settings changed.");
+  console.log("Rebuild and restart the server if config/server-settings.json changed.");
 } catch (error) {
   if (client) { try { await client.query("ROLLBACK"); } catch {} }
   const messages = {
     USERNAME: "Username must be 3–64 letters, numbers, underscores, dots or hyphens.",
-    DATABASE: "Set DATABASE_URL and run npm run db:migrate first.",
+    DATABASE: "Set databaseUrl in config/server-settings.json and run npm run db:migrate first.",
     EXISTS: "This username already exists. To change its password, run npm run admin:setup -- your-username --reset.",
     MISSING_USER: "This username does not exist. Omit --reset to create it.",
     LEGACY: "No valid legacy admin credentials were found. Create an account with npm run admin:setup -- your-username.",
     PASSWORD_LENGTH: "Password must contain 12–256 characters.",
     PASSWORD_CONFIRMATION: "Passwords did not match. No account was changed.",
-    SECRET: "ADMIN_SESSION_SECRET must contain at least 32 characters.",
+    SECRET: "adminSessionSecret in config/server-settings.json must contain at least 32 characters.",
   };
   console.error(messages[error.message] || "Admin setup failed. Check database connectivity and run npm run db:migrate. Credentials were not logged.");
   process.exitCode = 1;

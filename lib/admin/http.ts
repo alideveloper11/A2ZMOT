@@ -1,8 +1,9 @@
+import { serverConfig } from "@/lib/server-config";
 import "server-only";
 import type { NextRequest } from "next/server";
 
 export function isSameOrigin(request: NextRequest) {
-  const expected = process.env.ADMIN_APP_ORIGIN || request.nextUrl.origin;
+  const expected = serverConfig.adminOrigin || request.nextUrl.origin;
   return request.headers.get("origin") === expected;
 }
 

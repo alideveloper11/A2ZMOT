@@ -1,3 +1,4 @@
+import { serverConfig } from "@/lib/server-config";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/admin/auth";
@@ -8,7 +9,7 @@ export async function POST(request: NextRequest) {
   (await cookies()).set(SESSION_COOKIE, "", {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 0,
   });
-  const response = NextResponse.redirect(new URL("/admin/login", process.env.ADMIN_APP_ORIGIN || request.nextUrl.origin), 303);
+  const response = NextResponse.redirect(new URL("/admin/login", serverConfig.adminOrigin || request.nextUrl.origin), 303);
   response.headers.set("Cache-Control", "no-store");
   return response;
 }

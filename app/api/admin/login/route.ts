@@ -1,3 +1,4 @@
+import { serverConfig } from "@/lib/server-config";
 import type { NextRequest } from "next/server";
 import { checkAdminCredentials, getAdminConfig, getAdminSession, SESSION_TTL } from "@/lib/admin/auth";
 import { authJson, isSameOrigin, readLoginBody } from "@/lib/admin/http";
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
     getAdminConfig();
   } catch {
     // Report configuration metadata only, never the secret or login input.
-    const secret = process.env.ADMIN_SESSION_SECRET;
+    const secret = serverConfig.adminSessionSecret;
     console.error("[admin-login] Session configuration unavailable.", {
       sessionSecretPresent: Boolean(secret),
       sessionSecretLength: secret?.length ?? 0,

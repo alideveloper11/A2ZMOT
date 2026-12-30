@@ -1,13 +1,12 @@
-import nextEnv from "@next/env";
+import serverConfig from "../config/server-settings.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 
-nextEnv.loadEnvConfig(process.cwd());
-if (!process.env.DATABASE_URL) {
-  console.error("Set DATABASE_URL in .env.local or your deployment environment first.");
+if (!serverConfig.databaseUrl) {
+  console.error("Set databaseUrl in config/server-settings.json first.");
   process.exit(1);
 }
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+const client = new pg.Client({ connectionString: serverConfig.databaseUrl, connectionTimeoutMillis: 5000 });
 try {
   await client.connect();
   for (const file of ["001-enquiries.sql", "003-admin-users.sql"]) {

@@ -1,9 +1,10 @@
+import { serverConfig } from "@/lib/server-config";
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export function checkEnquiryApiCredentials(headers: Headers): "valid" | "invalid" | "unconfigured" {
-  const user = process.env.FORMS_API_USER;
-  const keyHash = process.env.FORMS_API_KEY_HASH;
+  const user = serverConfig.formsApiUser;
+  const keyHash = serverConfig.formsApiKeyHash;
   if (!user || !/^[a-zA-Z0-9_.-]{3,64}$/.test(user) || !keyHash || !/^[a-f0-9]{64}$/.test(keyHash)) return "unconfigured";
   const suppliedUser = headers.get("x-api-user") || "";
   const suppliedKey = headers.get("x-api-key") || "";

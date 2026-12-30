@@ -1,3 +1,4 @@
+import { serverConfig } from "@/lib/server-config";
 import "server-only";
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
@@ -18,7 +19,7 @@ export async function receiveEnquiry(request: Request, source: "api" | "website"
       if (credentials === "unconfigured") return enquiryJson({ error: "The submission API is not configured." }, 503);
       if (credentials !== "valid") return enquiryJson({ error: "Invalid API credentials." }, 401);
     } else {
-      const configured = process.env.FORMS_APP_ORIGIN;
+      const configured = serverConfig.formsOrigin;
       if (!configured && process.env.NODE_ENV === "production") throw new RequestError(503, "Online enquiries are temporarily unavailable. Please contact the garage.");
       const origin = configured || new URL(request.url).origin;
       const parsedOrigin = new URL(origin);
@@ -41,12 +42,12 @@ export async function receiveEnquiry(request: Request, source: "api" | "website"
     const limited = source === "api" ? await limit("api:global", 100, 60) : await limit("website:global", 100, 900);
     if (limited) return limited;
     if (source === "website") {
-      const header = process.env.FORMS_TRUSTED_IP_HEADER;
+      const header = serverConfig.formsTrustedIpHeader;
       // Configure only a header your trusted edge overwrites. Never trust an
       // arbitrary client-supplied forwarding header by default.
       const address = header ? request.headers.get(header)?.split(",")[0].trim() : undefined;
-      if (address && isIP(address) && process.env.DATABASE_URL) {
-        const fingerprint = createHmac("sha256", process.env.DATABASE_URL).update(address).digest("hex");
+      if (address && isIP(address) && serverConfig.databaseUrl) {
+        const fingerprint = createHmac("sha256", serverConfig.databaseUrl).update(address).digest("hex");
         const perAddress = await limit(`website:ip:${fingerprint}`, 5, 900);
         if (perAddress) return perAddress;
       }

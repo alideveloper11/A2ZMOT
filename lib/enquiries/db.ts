@@ -1,3 +1,4 @@
+import { serverConfig } from "@/lib/server-config";
 import "server-only";
 import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
@@ -5,10 +6,10 @@ import type { Enquiry } from "./validation";
 
 const state = globalThis as typeof globalThis & { enquiryPool?: Pool };
 export function getEnquiryPool() {
-  if (!process.env.DATABASE_URL) throw new Error("Database is not configured.");
+  if (!serverConfig.databaseUrl) throw new Error("Database is not configured.");
   if (state.enquiryPool) return state.enquiryPool;
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: serverConfig.databaseUrl,
     max: 3, connectionTimeoutMillis: 5000, idleTimeoutMillis: 10_000,
     allowExitOnIdle: true, query_timeout: 5000, statement_timeout: 5000,
   });
