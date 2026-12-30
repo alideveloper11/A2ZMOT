@@ -1,6 +1,7 @@
 import serverConfig from "../config/server-settings.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
-import pg from "pg";
+import { createConnection } from "mysql2/promise";
+import { getDatabaseOptions } from "../lib/database/config.mjs";
 
 if (!serverConfig.databaseUrl) {
   console.error("Set databaseUrl in config/server-settings.json first.");
@@ -15,6 +16,8 @@ try {
   console.log("Enquiry database migration completed.");
 } catch (error) {
   const code = typeof error.code === "string" && /^[A-Z0-9_]+$/.test(error.code) ? ` (${error.code})` : "";
-  console.error(`Migration failed${code}. Check database connectivity and schema permissions. Credentials were not logged.`);
+  console.error(error.message === "MYSQL_VERSION"
+    ? "MySQL 8.0.16 or newer is required (MySQL 8.4 recommended)."
+    : `MySQL migration failed${code}. Check DATABASE_URL (mysql://), TLS settings, connectivity and schema permissions. Credentials were not logged.`);
   process.exitCode = 1;
-} finally { await client.end(); }
+} finally { if (client) await client.end(); }

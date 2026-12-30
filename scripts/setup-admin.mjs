@@ -3,7 +3,8 @@ import { randomBytes, randomUUID, scrypt } from "node:crypto";
 import { writeFile, chmod } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
-import pg from "pg";
+import { createConnection } from "mysql2/promise";
+import { getDatabaseOptions } from "../lib/database/config.mjs";
 
 const migrate = process.argv.includes("--migrate-existing");
 const reset = process.argv.includes("--reset");
@@ -36,7 +37,7 @@ try {
   client = new pg.Client({ connectionString: serverConfig.databaseUrl, connectionTimeoutMillis: 5000 });
   await client.connect();
   await client.query("BEGIN");
-  const found = (await client.query("SELECT password_hash FROM users WHERE username = $1", [username])).rows[0];
+  const found = (await client.execute("SELECT password_hash FROM users WHERE username = ?", [username]))[0][0];
   let password;
   let hash;
   if (migrate) {
@@ -54,9 +55,9 @@ try {
     hash = `scrypt$${salt}$${key.toString("hex")}`;
   }
   if (found && reset) {
-    await client.query("UPDATE users SET password_hash = $1, updated_at = NOW() WHERE username = $2", [hash, username]);
+    await client.query("UPDATE users SET password_hash = ?, updated_at = UTC_TIMESTAMP(3) WHERE username = ?", [hash, username]);
   } else if (!found) {
-    await client.query("INSERT INTO users (id, username, password_hash) VALUES ($1, $2, $3)", [randomUUID(), username, hash]);
+    await client.query("INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)", [randomUUID(), username, hash]);
   }
   if (serverConfig.adminSessionSecret && serverConfig.adminSessionSecret.length < 32) throw new Error("SECRET");
   if (migrate || !serverConfig.adminSessionSecret) {
