@@ -1,7 +1,6 @@
 import { serverConfig } from "@/lib/server-config";
+import { reportServerError } from "@/lib/server-errors";
 import "server-only";
-import { createHmac } from "node:crypto";
-import { isIP } from "node:net";
 import { checkEnquiryApiCredentials } from "./api-auth";
 import { consumeEnquiryLimit, saveEnquiry } from "./db";
 import { enquiryJson, readEnquiryJson, RequestError } from "./http";
@@ -41,21 +40,11 @@ export async function receiveEnquiry(request: Request, source: "api" | "website"
 
     const limited = source === "api" ? await limit("api:global", 100, 60) : await limit("website:global", 100, 900);
     if (limited) return limited;
-    if (source === "website") {
-      const header = serverConfig.formsTrustedIpHeader;
-      // Configure only a header your trusted edge overwrites. Never trust an
-      // arbitrary client-supplied forwarding header by default.
-      const address = header ? request.headers.get(header)?.split(",")[0].trim() : undefined;
-      if (address && isIP(address) && serverConfig.databaseUrl) {
-        const fingerprint = createHmac("sha256", serverConfig.databaseUrl).update(address).digest("hex");
-        const perAddress = await limit(`website:ip:${fingerprint}`, 5, 900);
-        if (perAddress) return perAddress;
-      }
-    }
     const saved = await saveEnquiry(validated.enquiry, source);
     return enquiryJson({ success: true, ...saved }, 201);
   } catch (error) {
     if (error instanceof RequestError) return enquiryJson({ error: error.message }, error.status);
+    reportServerError("enquiry-submit", error);
     // Do not expose database connection strings, query details or credentials.
     return enquiryJson({ error: "Unable to save your enquiry right now. Please try again later." }, 503);
   }

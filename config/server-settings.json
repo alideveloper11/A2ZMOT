@@ -5,6 +5,5 @@
   "formsOrigin": "https://a2zmottesting.co.uk",
   "adminSessionSecret": "U8lbro7AoKmtE2mLxYl_65hRdwNdfiAo5bgZzDMO8_HTHahU8mv5Rt4gbKuxg9RZ",
   "formsApiUser": "website",
-  "formsApiKeyHash": "29747af9d710fa41846b86a9666ab48d6e3fcf39bb2aba7823e6ccfccf96b886",
-  "legacyEnquiriesUrl": "http://www.a2zmottesting.co.uk/android/apis/display_data.php"
+  "formsApiKeyHash": "29747af9d710fa41846b86a9666ab48d6e3fcf39bb2aba7823e6ccfccf96b886"
 }
