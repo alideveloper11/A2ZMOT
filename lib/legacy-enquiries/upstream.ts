@@ -1,4 +1,3 @@
-import { serverConfig } from "@/lib/server-config";
 import "server-only";
 import { parseLegacyTable } from "./table";
 
@@ -7,7 +6,7 @@ export class LegacyResponseError extends Error {
 }
 
 export async function fetchLegacyEnquiries(password: string) {
-  const endpoint = serverConfig.legacyEnquiriesUrl || "http://www.a2zmottesting.co.uk/android/apis/display_data.php";
+  const endpoint = "http://www.a2zmottesting.co.uk/android/apis/display_data.php";
   const url = new URL(endpoint);
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid endpoint configuration");
   const response = await fetch(url, {

@@ -1,4 +1,5 @@
 import { serverConfig } from "@/lib/server-config";
+import { reportServerError } from "@/lib/server-errors";
 import type { NextRequest } from "next/server";
 import { checkAdminCredentials, getAdminConfig, getAdminSession, SESSION_TTL } from "@/lib/admin/auth";
 import { authJson, isSameOrigin, readLoginBody } from "@/lib/admin/http";
@@ -47,7 +48,8 @@ export async function POST(request: NextRequest) {
     session.expiresAt = Date.now() + SESSION_TTL * 1000;
     await session.save();
     return authJson({ success: true });
-  } catch {
+  } catch (error) {
+    reportServerError("admin-login", error);
     return authJson({ error: "Sign-in is temporarily unavailable. Please try again." }, 503);
   } finally {
     attempt.release();

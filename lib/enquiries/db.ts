@@ -1,20 +1,37 @@
 import { serverConfig } from "@/lib/server-config";
 import "server-only";
-import { Pool } from "pg";
+import { Pool as PostgresPool, type QueryResult, type QueryResultRow } from "pg";
+import { Pool as NeonPool, neonConfig } from "@neondatabase/serverless";
+import { reportServerError } from "@/lib/server-errors";
 import { randomUUID } from "node:crypto";
 import type { Enquiry } from "./validation";
 
-const state = globalThis as typeof globalThis & { enquiryPool?: Pool };
+// Neon sends individual queries over HTTPS, and transaction clients over WSS.
+// Both use port 443, so shared hosts do not need outbound PostgreSQL TCP access.
+neonConfig.poolQueryViaFetch = true;
+
+// Keep only the common promise API; the drivers' callback overloads differ.
+interface DatabaseConnection {
+  query<Row extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[]): Promise<QueryResult<Row>>;
+}
+interface DatabasePool extends DatabaseConnection {
+  connect(): Promise<DatabaseConnection & { release(): void }>;
+  on(event: "error", listener: (error: Error) => void): unknown;
+}
+
+const state = globalThis as typeof globalThis & { enquiryPoolV2?: DatabasePool };
 export function getEnquiryPool() {
   if (!serverConfig.databaseUrl) throw new Error("Database is not configured.");
-  if (state.enquiryPool) return state.enquiryPool;
-  const pool = new Pool({
+  if (state.enquiryPoolV2) return state.enquiryPoolV2;
+  const hostname = new URL(serverConfig.databaseUrl).hostname;
+  const Pool = hostname.endsWith(".neon.tech") ? NeonPool : PostgresPool;
+  const pool: DatabasePool = new Pool({
     connectionString: serverConfig.databaseUrl,
     max: 3, connectionTimeoutMillis: 5000, idleTimeoutMillis: 10_000,
     allowExitOnIdle: true, query_timeout: 5000, statement_timeout: 5000,
   });
-  pool.on("error", () => { console.error("An idle enquiry database connection failed."); });
-  state.enquiryPool = pool;
+  pool.on("error", (error) => { reportServerError("database-idle", error); });
+  state.enquiryPoolV2 = pool;
   return pool;
 }
 
