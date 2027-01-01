@@ -1,5 +1,5 @@
 {
-  "databaseUrl": "mysql://asif:asifMot@1@localhost:3306/A2ZWEBSITEFORM",
+  "databaseUrl": "mysql://asif:asifMot%401@localhost:3306/A2ZWEBSITEFORM",
   "siteUrl": "https://a2zmottesting.co.uk",
   "adminOrigin": "https://a2zmottesting.co.uk",
   "formsOrigin": "https://a2zmottesting.co.uk",
