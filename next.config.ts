@@ -1,9 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  outputFileTracingIncludes: {
-    "/api/setup": ["./db/*.sql"],
-  },
   allowedDevOrigins: ['b8wdlfv3hm.preview.c35.airoapp.ai'],
   redirects() {
     return [
