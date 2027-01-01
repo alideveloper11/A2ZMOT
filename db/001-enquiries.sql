@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS enquiries (
   created_at datetime(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
   INDEX enquiries_created_at_idx (created_at DESC),
   INDEX enquiries_type_status_idx (type, status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS enquiry_rate_limits (
   `key` varchar(191) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,

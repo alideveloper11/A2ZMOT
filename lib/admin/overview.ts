@@ -1,7 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { requireAdmin } from "./auth";
-import { getEnquiryPool } from "@/lib/enquiries/db";
+import { decodeEnquiryDetails, getEnquiryPool } from "@/lib/enquiries/db";
 import { getLondonDateRanges } from "./date-ranges";
 import type { EnquiryRow } from "./enquiries";
 
@@ -24,7 +24,7 @@ export async function getAdminOverview() {
         FROM enquiries ORDER BY created_at DESC, id DESC LIMIT 5`);
       await client.commit();
       const row = rows[0];
-      return { user, data: { total: Number(row.total), today: Number(row.today), thisWeek: Number(row.this_week), thisMonth: Number(row.this_month), recent } };
+      return { user, data: { total: Number(row.total), today: Number(row.today), thisWeek: Number(row.this_week), thisMonth: Number(row.this_month), recent: recent.map(entry => ({ ...entry, details: decodeEnquiryDetails(entry.details) })) } };
     } catch (error) {
       await client.rollback();
       throw error;

@@ -2,7 +2,7 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { notFound, redirect } from "next/navigation";
 import { getAdminUser } from "./auth";
-import { getEnquiryPool } from "@/lib/enquiries/db";
+import { decodeEnquiryDetails, getEnquiryPool } from "@/lib/enquiries/db";
 import { normalizeEnquirySearch } from "./enquiry-search";
 
 export const ENQUIRIES_PAGE_SIZE = 10;
@@ -44,7 +44,7 @@ export async function getAdminEnquiryPage(value: string | string[] | undefined, 
         values,
       );
       await client.query("COMMIT");
-      return { user, data: { entries: rows, total, pageCount, page } };
+      return { user, data: { entries: rows.map(row => ({ ...row, details: decodeEnquiryDetails(row.details) })), total, pageCount, page } };
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -71,7 +71,7 @@ export async function getAdminEnquiry(id: string) {
       `SELECT id, type, full_name, phone, email, message, details, status, source, created_at
        FROM enquiries WHERE id = ?`, [id],
     );
-    entry = rows[0];
+    entry = rows[0] ? { ...rows[0], details: decodeEnquiryDetails(rows[0].details) } : undefined;
   } catch {
     return { user, entry: null };
   }

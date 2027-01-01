@@ -8,4 +8,4 @@ CREATE TABLE IF NOT EXISTS app_data (
   instructions text NOT NULL,
   date_time datetime NOT NULL DEFAULT (UTC_TIMESTAMP()),
   INDEX app_data_date_time_idx (date_time DESC)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
