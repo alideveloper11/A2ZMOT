@@ -1,11 +1,11 @@
 import "server-only";
 import { createPool, type Pool, type RowDataPacket } from "mysql2/promise";
 import { reportServerError } from "@/lib/server-errors";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { getDatabaseOptions } from "../database/config.mjs";
 import type { Enquiry } from "./validation";
 
-const state = globalThis as typeof globalThis & { enquiryMysqlPool?: Pool };
+const state = globalThis as typeof globalThis & { enquiryMysqlPool?: Pool; enquiryMysqlPoolConfig?: string };
 
 // MySQL returns native JSON objects; MariaDB exposes its JSON alias as text.
 export function decodeEnquiryDetails(value: unknown): Record<string, unknown> {
@@ -18,15 +18,21 @@ export function decodeEnquiryDetails(value: unknown): Record<string, unknown> {
 }
 
 export function getEnquiryPool() {
-  if (state.enquiryMysqlPool) return state.enquiryMysqlPool;
+  const options = getDatabaseOptions();
+  const configKey = createHash("sha256").update(JSON.stringify(options)).digest("hex");
+  if (state.enquiryMysqlPool && state.enquiryMysqlPoolConfig === configKey) return state.enquiryMysqlPool;
+  const previous = state.enquiryMysqlPool;
   const pool = createPool({
-    ...getDatabaseOptions(), connectionLimit: 3, maxIdle: 3,
+    ...options, connectionLimit: 3, maxIdle: 3,
     idleTimeout: 10_000, waitForConnections: true, queueLimit: 30,
   });
   pool.on("connection", (connection) => {
     connection.on("error", (error) => { reportServerError("database-connection", error); });
   });
   state.enquiryMysqlPool = pool;
+  state.enquiryMysqlPoolConfig = configKey;
+  // A dev-server reload must not keep a pool for a previously configured DB.
+  if (previous) void previous.end().catch(error => { reportServerError("database-pool-close", error); });
   return pool;
 }
 
