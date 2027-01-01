@@ -6,6 +6,17 @@ import { getDatabaseOptions } from "../database/config.mjs";
 import type { Enquiry } from "./validation";
 
 const state = globalThis as typeof globalThis & { enquiryMysqlPool?: Pool };
+
+// MySQL returns native JSON objects; MariaDB exposes its JSON alias as text.
+export function decodeEnquiryDetails(value: unknown): Record<string, unknown> {
+  let details = value;
+  if (typeof details === "string") {
+    try { details = JSON.parse(details); } catch { return {}; }
+  }
+  return details && typeof details === "object" && !Array.isArray(details)
+    ? details as Record<string, unknown> : {};
+}
+
 export function getEnquiryPool() {
   if (state.enquiryMysqlPool) return state.enquiryMysqlPool;
   const pool = createPool({
