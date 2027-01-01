@@ -1,5 +1,5 @@
 {
-  "databaseUrl": "postgresql://neondb_owner:npg_LJzldxV58rQO@ep-lively-brook-be810aph-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
+  "databaseUrl": "",
   "siteUrl": "https://a2zmottesting.co.uk",
   "adminOrigin": "https://a2zmottesting.co.uk",
   "formsOrigin": "https://a2zmottesting.co.uk",

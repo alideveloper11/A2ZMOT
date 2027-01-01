@@ -38,7 +38,7 @@ export default function EnquiriesLoginPage() {
           </div>
           <p className={styles.kicker}>ENQUIRIES PORTAL</p>
           <h1 id="team-login-title">Welcome back</h1>
-          <p className={styles.description}>Enter your password to access enquiries.</p>
+          <p className={styles.description}>Use your admin username and password to access enquiries.</p>
           <PasswordLoginForm />
           <div className={styles.accessNote}>
             <span className={styles.noteDot} aria-hidden="true" />

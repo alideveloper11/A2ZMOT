@@ -1,38 +1,21 @@
-import { serverConfig } from "@/lib/server-config";
 import "server-only";
-import { Pool as PostgresPool, type QueryResult, type QueryResultRow } from "pg";
-import { Pool as NeonPool, neonConfig } from "@neondatabase/serverless";
+import { createPool, type Pool, type RowDataPacket } from "mysql2/promise";
 import { reportServerError } from "@/lib/server-errors";
 import { randomUUID } from "node:crypto";
 import { getDatabaseOptions } from "../database/config.mjs";
 import type { Enquiry } from "./validation";
 
-// Neon sends individual queries over HTTPS, and transaction clients over WSS.
-// Both use port 443, so shared hosts do not need outbound PostgreSQL TCP access.
-neonConfig.poolQueryViaFetch = true;
-
-// Keep only the common promise API; the drivers' callback overloads differ.
-interface DatabaseConnection {
-  query<Row extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[]): Promise<QueryResult<Row>>;
-}
-interface DatabasePool extends DatabaseConnection {
-  connect(): Promise<DatabaseConnection & { release(): void }>;
-  on(event: "error", listener: (error: Error) => void): unknown;
-}
-
-const state = globalThis as typeof globalThis & { enquiryPoolV2?: DatabasePool };
+const state = globalThis as typeof globalThis & { enquiryMysqlPool?: Pool };
 export function getEnquiryPool() {
-  if (!serverConfig.databaseUrl) throw new Error("Database is not configured.");
-  if (state.enquiryPoolV2) return state.enquiryPoolV2;
-  const hostname = new URL(serverConfig.databaseUrl).hostname;
-  const Pool = hostname.endsWith(".neon.tech") ? NeonPool : PostgresPool;
-  const pool: DatabasePool = new Pool({
-    connectionString: serverConfig.databaseUrl,
-    max: 3, connectionTimeoutMillis: 5000, idleTimeoutMillis: 10_000,
-    allowExitOnIdle: true, query_timeout: 5000, statement_timeout: 5000,
+  if (state.enquiryMysqlPool) return state.enquiryMysqlPool;
+  const pool = createPool({
+    ...getDatabaseOptions(), connectionLimit: 3, maxIdle: 3,
+    idleTimeout: 10_000, waitForConnections: true, queueLimit: 30,
   });
-  pool.on("error", (error) => { reportServerError("database-idle", error); });
-  state.enquiryPoolV2 = pool;
+  pool.on("connection", (connection) => {
+    connection.on("error", (error) => { reportServerError("database-connection", error); });
+  });
+  state.enquiryMysqlPool = pool;
   return pool;
 }
 

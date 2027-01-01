@@ -11,13 +11,10 @@
     "start": "next start",
     "lint": "eslint",
     "admin:setup": "node scripts/setup-admin.mjs",
-    "admin:migrate": "node scripts/setup-admin.mjs --migrate-existing",
     "api:setup": "node scripts/setup-enquiry-api.mjs",
     "db:migrate": "node scripts/migrate-enquiries.mjs"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.2",
-    "cheerio": "^1.2.0",
     "iron-session": "^9.1.1",
     "mysql2": "^3.27.0",
     "next": "16.4.0",

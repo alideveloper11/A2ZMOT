@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useExternalEnquiries } from "../EnquiriesProvider";
-import { LEGACY_PAGE_SIZE, paginateLegacyTable } from "@/lib/legacy-enquiries/pagination";
+import type { AndroidEnquiriesTable } from "@/lib/android-enquiries/types";
+import { ANDROID_ENQUIRIES_PAGE_SIZE, paginateAndroidEnquiries } from "@/lib/android-enquiries/pagination";
 import styles from "./page.module.css";
 
 const pageHref = (page: number) => page === 1 ? "/android/apis/display_data" : `/android/apis/display_data?page=${page}`;
@@ -13,42 +13,38 @@ const pageHref = (page: number) => page === 1 ? "/android/apis/display_data" : `
 export function EnquiriesTable() {
   const router = useRouter();
   const params = useSearchParams();
-  const { table, setTable, ready, storageError, getRefreshPassword, setRefreshPassword } = useExternalEnquiries();
+  const [table, setTable] = useState<AndroidEnquiriesTable | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const clearDialog = useRef<HTMLDialogElement>(null);
+  const clearBusy = useRef(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState("");
+  const [clearMessage, setClearMessage] = useState("");
   const tableScroll = useRef<HTMLDivElement>(null);
-  const passwordDialog = useRef<HTMLDialogElement>(null);
   const refreshBusy = useRef(false);
   const refreshRequest = useRef<AbortController | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [refreshError, setRefreshError] = useState("");
-  const data = table ? paginateLegacyTable(table, params.getAll("page")) : null;
+  const data = table ? paginateAndroidEnquiries(table, params.getAll("page")) : null;
 
-  useEffect(() => {
-    if (ready && !table) router.replace("/android/apis/login");
-  }, [table, ready, router]);
   useEffect(() => {
     tableScroll.current?.scrollTo({ top: 0, left: 0 });
   }, [data?.page]);
-  useEffect(() => () => refreshRequest.current?.abort(), []);
-
-  async function fetchFreshData(password: string) {
-    if (refreshBusy.current) return;
+  const fetchFreshData = useCallback((signal?: AbortSignal) => {
+    if (signal?.aborted || (refreshBusy.current && !refreshRequest.current?.signal.aborted)) return;
     refreshBusy.current = true;
-    setRefreshing(true);
-    setRefreshError("");
     const controller = new AbortController();
     refreshRequest.current = controller;
-    try {
-      const response = await fetch("/api/android/login", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }), cache: "no-store",
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]),
-      });
+    return fetch("/api/android/enquiries", {
+      cache: "no-store",
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]),
+    }).then(async response => {
       const result = await response.json();
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || signal?.aborted) return;
       if (!response.ok || result.success !== true) {
         if (response.status === 401) {
-          setRefreshPassword(null);
-          if (!passwordDialog.current?.open) passwordDialog.current?.showModal();
+          setTable(null);
+          router.replace("/android/apis/login");
         }
         setRefreshError(result.error || "Unable to refresh enquiries. Please try again.");
         return;
@@ -58,55 +54,106 @@ export function EnquiriesTable() {
         return;
       }
       setTable(result.data);
-      setRefreshPassword(password);
-      passwordDialog.current?.close();
       tableScroll.current?.scrollTo({ top: 0, left: 0 });
+    }).catch(() => {
+      if (!controller.signal.aborted && !signal?.aborted) setRefreshError("Unable to refresh enquiries. Your current data is still displayed. Please try again.");
+    }).finally(() => {
+      if (refreshRequest.current === controller) {
+        refreshBusy.current = false;
+        setRefreshing(false);
+        refreshRequest.current = null;
+      }
+    });
+  }, [router]);
+
+  useEffect(() => {
+    // Discard records cached by the old PHP-backed portal implementation.
+    try { window.sessionStorage.removeItem("a2z.team.enquiries.v1"); } catch { /* Storage may be unavailable. */ }
+    const controller = new AbortController();
+    void fetchFreshData(controller.signal);
+    return () => { controller.abort(); refreshRequest.current?.abort(); };
+  }, [fetchFreshData]);
+
+  function refresh() {
+    if (clearBusy.current) return;
+    setRefreshing(true);
+    setRefreshError("");
+    setClearMessage("");
+    void fetchFreshData();
+  }
+
+  async function clearEnquiries(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (clearBusy.current) return;
+    clearBusy.current = true;
+    setClearing(true);
+    setClearError("");
+    setClearMessage("");
+    refreshRequest.current?.abort();
+    try {
+      const response = await fetch("/api/android/enquiries", { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok || result.success !== true) {
+        if (response.status === 401) {
+          clearDialog.current?.close();
+          setTable(null);
+          router.replace("/android/apis/login");
+        }
+        setClearError(result.error || "Unable to clear enquiries. Please try again.");
+        return;
+      }
+      setTable(current => current ? { ...current, rows: [] } : current);
+      setRefreshError("");
+      setClearMessage("All Android enquiries have been cleared.");
+      clearDialog.current?.close();
+      router.replace(pageHref(1));
     } catch {
-      if (!controller.signal.aborted) setRefreshError("Unable to refresh enquiries. Your current data is still displayed. Please try again.");
+      setClearError("Unable to clear enquiries. Please try again.");
     } finally {
-      refreshBusy.current = false;
-      setRefreshing(false);
-      refreshRequest.current = null;
+      clearBusy.current = false;
+      setClearing(false);
     }
   }
 
-  function refresh() {
-    if (refreshBusy.current) return;
-    setRefreshError("");
-    const password = getRefreshPassword();
-    if (password) void fetchFreshData(password);
-    else passwordDialog.current?.showModal();
+  async function signOut() {
+    if (signingOut || clearBusy.current) return;
+    setSigningOut(true);
+    refreshRequest.current?.abort();
+    setTable(null);
+    try {
+      const response = await fetch("/api/android/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Logout failed");
+      router.replace("/android/apis/login");
+    } catch {
+      setRefreshError("Unable to sign out. Please try again.");
+    } finally { setSigningOut(false); }
   }
 
-  function refreshWithPassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get("password") ?? "");
-    if (password && event.currentTarget.reportValidity()) void fetchFreshData(password);
-  }
-
-  if (!data) return <main className={styles.loading} role="status">{ready ? "Opening sign in…" : "Loading enquiries…"}</main>;
-  const first = data.total ? (data.page - 1) * LEGACY_PAGE_SIZE + 1 : 0;
-  const last = Math.min(data.page * LEGACY_PAGE_SIZE, data.total);
+  if (!data) return <main className={styles.loading} role="status">{refreshError
+    ? <div><p role="alert">{refreshError}</p><button type="button" disabled={refreshing || signingOut} onClick={refresh}>Try again</button><button type="button" disabled={signingOut} onClick={signOut}>Sign out</button></div>
+    : "Loading enquiries…"}</main>;
+  const first = data.total ? (data.page - 1) * ANDROID_ENQUIRIES_PAGE_SIZE + 1 : 0;
+  const last = Math.min(data.page * ANDROID_ENQUIRIES_PAGE_SIZE, data.total);
   const pages = [...new Set([1, data.page - 1, data.page, data.page + 1, data.pageCount])].filter(page => page >= 1 && page <= data.pageCount).sort((a, b) => a - b);
 
   return (
     <div className={styles.page}>
       <header className={styles.header}>
         <Link href="/" className={styles.brand}><Image src="/images/brand/a2z-mot-logo.png" alt="" width={36} height={37} /><span>A2Z MOT<small>TEAM ENQUIRIES</small></span></Link>
-        <div className={styles.headerActions}><Link href="/">View website <span aria-hidden="true">↗</span></Link><button type="button" onClick={() => { refreshRequest.current?.abort(); setTable(null); router.replace("/android/apis/login"); }}>Sign out</button></div>
+        <div className={styles.headerActions}><Link href="/">View website <span aria-hidden="true">↗</span></Link><button type="button" disabled={signingOut || clearing} onClick={signOut}>{signingOut ? "Signing out…" : "Sign out"}</button></div>
       </header>
       <main className={styles.content}>
         <div className={styles.heading}><p>TEAM WORKSPACE</p><h1>Customer enquiries</h1></div>
         <section className={styles.card} aria-labelledby="table-title">
           <div className={styles.toolbar}>
-            <div><h2 id="table-title">All enquiries <span>{data.total}</span></h2><p className={styles.refreshStatus} role="status">{refreshing ? "Fetching the latest enquiries…" : ""}</p>{refreshError && <p className={styles.refreshError} role="alert">{refreshError}</p>}</div>
+            <div><h2 id="table-title">All enquiries <span>{data.total}</span></h2><p className={styles.refreshStatus} role="status">{refreshing ? "Fetching the latest enquiries…" : clearMessage}</p>{refreshError && <p className={styles.refreshError} role="alert">{refreshError}</p>}</div>
             <div className={styles.tableActions}>
-              <p>{storageError ? "Keep this tab open; refreshing will require sign-in." : "20 entries per page"}</p>
-              <button className={styles.refreshButton} type="button" onClick={refresh} disabled={refreshing}>
+              <p>20 entries per page</p>
+              <button className={styles.refreshButton} type="button" onClick={refresh} disabled={refreshing || signingOut || clearing}>
                 <svg className={refreshing ? styles.spinning : undefined} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.1 7a7 7 0 0 1 11.6-1.7L20 8M4 16l2.3 2.7A7 7 0 0 0 17.9 17" /></svg>
                 {refreshing ? "Refreshing…" : "Refresh"}
               </button>
-              <button className={styles.clearButton} type="button" disabled title="Clear is not connected yet">Clear</button>
+              <button className={styles.clearButton} type="button" disabled={!data.total || refreshing || signingOut || clearing} onClick={() => { setClearError(""); clearDialog.current?.showModal(); }}>Clear</button>
             </div>
           </div>
           <div ref={tableScroll} className={styles.tableScroll} tabIndex={0} role="region" aria-label="Enquiry results" aria-busy={refreshing}>
@@ -114,7 +161,7 @@ export function EnquiriesTable() {
               <caption className={styles.srOnly}>Enquiries, page {data.page} of {data.pageCount}. Twenty entries per page.</caption>
               <thead><tr>{data.headers.map((header, index) => <th scope="col" key={index}>{header}</th>)}</tr></thead>
               <tbody>
-                {data.rows.map((row, rowIndex) => <tr key={`${data.page}-${rowIndex}`} data-legacy-row="true">{row.map((cell, colIndex) => <td key={colIndex}>{cell || "—"}</td>)}</tr>)}
+                {data.rows.map((row, rowIndex) => <tr key={`${data.page}-${rowIndex}`}>{row.map((cell, colIndex) => <td key={colIndex}>{cell || "—"}</td>)}</tr>)}
                 {!data.total && <tr><td colSpan={data.headers.length} className={styles.empty}><h3>No enquiries yet</h3><p>There are no enquiries to display.</p></td></tr>}
               </tbody>
             </table>
@@ -129,14 +176,15 @@ export function EnquiriesTable() {
           </footer>
         </section>
       </main>
-      <dialog ref={passwordDialog} className={styles.passwordDialog} aria-labelledby="refresh-password-title" onCancel={event => { if (refreshing) event.preventDefault(); }} onClose={() => passwordDialog.current?.querySelector("form")?.reset()}>
-        <form action="/api/android/login" method="post" onSubmit={refreshWithPassword}>
-          <h2 id="refresh-password-title">Refresh enquiries</h2>
-          <p>Enter your password to fetch the latest records.</p>
-          <label htmlFor="refresh-password">Password</label>
-          <input id="refresh-password" name="password" type="password" autoComplete="current-password" required maxLength={256} disabled={refreshing} />
-          {refreshError && <p className={styles.refreshError} role="alert">{refreshError}</p>}
-          <div className={styles.dialogActions}><button type="button" onClick={() => passwordDialog.current?.close()} disabled={refreshing}>Cancel</button><button type="submit" disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh enquiries"}</button></div>
+      <dialog ref={clearDialog} className={styles.clearDialog} aria-labelledby="clear-enquiries-title" aria-describedby="clear-enquiries-description" onCancel={event => { if (clearBusy.current) event.preventDefault(); }}>
+        <form onSubmit={clearEnquiries} aria-busy={clearing}>
+          <h2 id="clear-enquiries-title">Clear all enquiries?</h2>
+          <p id="clear-enquiries-description">Are you sure you want to clear all Android enquiry data? This permanently deletes every Android enquiry across all pages and cannot be undone.</p>
+          {clearError && <p className={styles.refreshError} role="alert">{clearError}</p>}
+          <div className={styles.dialogActions}>
+            <button type="button" autoFocus disabled={clearing} onClick={() => clearDialog.current?.close()}>Cancel</button>
+            <button type="submit" disabled={clearing}>{clearing ? "Clearing…" : "Yes, clear all data"}</button>
+          </div>
         </form>
       </dialog>
     </div>
