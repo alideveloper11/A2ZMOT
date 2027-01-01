@@ -1,0 +1,23 @@
+.page { display: grid; place-items: center; flex: 1; min-height: 100svh; padding: 40px 20px; background: #f5f8fc; color: #093e5e; }
+.card { width: 100%; max-width: 520px; padding: clamp(24px, 5vw, 40px); border: 1px solid #dce7ef; border-radius: 16px; background: #fff; box-shadow: 0 8px 32px rgb(9 62 94 / 5%); }
+.kicker { margin: 0 0 14px; color: #087dc1; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.card h1 { margin: 0; font-size: clamp(26px, 4vw, 32px); font-weight: 600; line-height: 1.2; letter-spacing: -.03em; }
+.description { margin: 14px 0 28px; color: #647586; font-size: 14px; line-height: 1.7; }
+.fields { display: grid; gap: 20px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.field { display: grid; gap: 8px; }
+.field label { font-size: 13px; font-weight: 600; }
+.field input { box-sizing: border-box; width: 100%; min-width: 0; height: 48px; padding: 12px; border: 1px solid #d2dee8; border-radius: 8px; color: #193e56; font: inherit; font-size: 16px; }
+.field small, .note { color: #647586; font-size: 12px; line-height: 1.7; }
+.note { margin: 20px 0 0; }
+.submit { min-height: 48px; padding: 12px 16px; border: 0; border-radius: 8px; background: #087dc1; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.submit:hover { background: #05669f; }
+.fields:disabled { opacity: .65; }
+.fields:disabled .submit { cursor: wait; }
+.status, .error, .success { margin: 18px 0 0; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.status:empty { display: none; }
+.error { padding: 12px; border-radius: 8px; background: #fff2f2; color: #a33535; }
+.success { padding: 16px; border: 1px solid #cbe5d9; border-radius: 8px; background: #effaf4; color: #245c43; }
+.links { display: grid; gap: 14px; margin-top: 24px; }
+.links a { color: #087dc1; font-size: 14px; font-weight: 600; }
+.page :is(a, button, input):focus-visible { outline: 3px solid #0081d5; outline-offset: 3px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

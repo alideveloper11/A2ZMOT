@@ -1,24 +1,14 @@
 import nextEnv from "@next/env";
-import { readFile } from "node:fs/promises";
 import { createConnection } from "mysql2/promise";
 import { getDatabaseOptions } from "../lib/database/config.mjs";
+import { applyDatabaseMigrations, assertSupportedMysql } from "../lib/database/migrate.mjs";
 
 nextEnv.loadEnvConfig(process.cwd());
 let client;
 try {
   client = await createConnection(getDatabaseOptions());
-  const [[version]] = await client.query("SELECT VERSION() AS version");
-  const [major, minor, patch] = version.version.split(".").map(Number);
-  if (/mariadb/i.test(version.version) || major < 8 || (major === 8 && minor === 0 && patch < 16)) {
-    throw new Error("MYSQL_VERSION");
-  }
-  // MySQL DDL commits implicitly. Retry-safe statements preserve existing data.
-  for (const file of ["001-enquiries.sql", "002-enquiry-captchas.sql", "003-admin-users.sql", "004-app-data.sql"]) {
-    const sql = await readFile(new URL(`../db/${file}`, import.meta.url), "utf8");
-    for (const statement of sql.split(";").map(value => value.trim()).filter(Boolean)) {
-      await client.query(statement);
-    }
-  }
+  await assertSupportedMysql(client);
+  await applyDatabaseMigrations(client);
   console.log("MySQL migration completed: enquiries, enquiry_rate_limits, enquiry_captchas, users, app_data.");
 } catch (error) {
   const code = typeof error.code === "string" && /^[A-Z0-9_]+$/.test(error.code) ? ` (${error.code})` : "";

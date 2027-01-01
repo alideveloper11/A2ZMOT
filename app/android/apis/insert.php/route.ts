@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getEnquiryPool } from "@/lib/enquiries/db";
+import { serverConfig } from "@/lib/server-config";
 
 // The mobile app expects plain text with PHP's JSON content type and HTTP 200.
 function legacyResponse(message: string) {
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   const password = form.get("password");
   if (password === null) return legacyResponse("Access Denied");
 
-  const expected = process.env.LEGACY_ENQUIRIES_API_PASSWORD;
+  const expected = serverConfig.androidEnquiriesApiPassword;
   const digest = (value: string) => createHash("sha256").update(value).digest();
   if (!expected || typeof password !== "string" || !timingSafeEqual(digest(password), digest(expected))) {
     return legacyResponse("Access Denied #@#$%");
