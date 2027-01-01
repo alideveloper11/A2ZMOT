@@ -14,6 +14,6 @@ try {
   const code = typeof error.code === "string" && /^[A-Z0-9_]+$/.test(error.code) ? ` (${error.code})` : "";
   console.error(error.message === "DATABASE_VERSION"
     ? "MariaDB 10.11 or newer, or MySQL 8.0.16 or newer is required."
-    : `Database migration failed${code}. Check DATABASE_URL or databaseUrl in config/server-settings.json (mysql://), TLS settings, connectivity and schema permissions. Credentials were not logged.`);
+    : `Database migration failed${code}. Check DB_HOST, DB_PORT, DB_USER, DB_PASSWORD and DB_NAME in config/server-settings.json or environment overrides, TLS settings, connectivity and schema permissions. Credentials were not logged.`);
   process.exitCode = 1;
 } finally { if (client) await client.end(); }

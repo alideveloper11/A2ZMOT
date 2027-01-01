@@ -1,5 +1,4 @@
 {
-  "databaseUrl": "mysql://asif:asifMot%401@localhost:3306/A2ZWEBSITEFORM",
   "siteUrl": "https://a2zmottesting.co.uk",
   "adminOrigin": "https://a2zmottesting.co.uk",
   "formsOrigin": "https://a2zmottesting.co.uk",
@@ -7,5 +6,10 @@
   "formsApiUser": "website",
   "formsApiKeyHash": "29747af9d710fa41846b86a9666ab48d6e3fcf39bb2aba7823e6ccfccf96b886",
   "androidEnquiriesApiPassword": "2489ff@faisal#123",
-  "setupKey": "29747af9d710fa41846b86a9666ab48d6e3fcf39bb2aba7823e6ccfccf96b886"
+  "setupKey": "29747af9d710fa41846b86a9666ab48d6e3fcf39bb2aba7823e6ccfccf96b886",
+  "DB_HOST": "localhost",
+  "DB_PORT": 3306,
+  "DB_USER": "asif",
+  "DB_PASSWORD": "asifMot@1",
+  "DB_NAME": "A2ZWEBSITEFORM"
 }

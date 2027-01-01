@@ -36,7 +36,6 @@ async function choosePassword() {
 try {
   if (process.argv.slice(2).some(value => value.startsWith("--") && value !== "--reset")) throw new Error("OPTION");
   if (!username || !/^[a-zA-Z0-9_.-]{3,64}$/.test(username)) throw new Error("USERNAME");
-  if (!process.env.DATABASE_URL && !serverConfig.databaseUrl) throw new Error("DATABASE");
   client = await createConnection(getDatabaseOptions());
   await client.beginTransaction();
   const found = (await client.execute("SELECT password_hash FROM users WHERE username = ?", [username]))[0][0];
@@ -67,7 +66,6 @@ try {
   const messages = {
     OPTION: "Unknown option. Use npm run admin:setup -- your-username [--reset].",
     USERNAME: "Username must be 3–64 letters, numbers, underscores, dots or hyphens.",
-    DATABASE: "Set DATABASE_URL or databaseUrl in config/server-settings.json to a mysql:// URL and run npm run db:migrate first.",
     EXISTS: "This username already exists. To change its password, run npm run admin:setup -- your-username --reset.",
     MISSING_USER: "This username does not exist. Omit --reset to create it.",
     PASSWORD_LENGTH: "Password must contain 12–256 characters.",

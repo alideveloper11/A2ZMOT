@@ -32,6 +32,9 @@ export async function POST(request: NextRequest) {
   if (!attempt.allowed) return authJson({ error: "Setup is busy or too many attempts were made. Please try again later." }, 429, { "Retry-After": String(attempt.retryAfter) });
   let client: Connection | undefined;
   let stage = "configuration";
+  const source = process.env.DB_HOST && process.env.DB_USER && process.env.DB_NAME
+    ? "DB_* environment variables"
+    : process.env.DATABASE_URL ? "DATABASE_URL environment variable" : "DB_* fields in server settings";
   try {
     const digest = (value: string) => createHash("sha256").update(value).digest();
     if (!timingSafeEqual(digest(input.setupKey), digest(expected))) return authJson({ error: "Invalid setup key." }, 403);
@@ -42,6 +45,12 @@ export async function POST(request: NextRequest) {
     }
     const options = getDatabaseOptions();
     stage = "connection";
+    const host = options.host.includes(":") && !options.host.startsWith("[") ? `[${options.host}]` : options.host;
+    console.info("[database-setup] Connecting to database.", {
+      source,
+      databaseUrl: `mysql://${encodeURIComponent(options.user)}:${encodeURIComponent(options.password)}@${host}:${options.port}/${encodeURIComponent(options.database)}`,
+      tls: Boolean(options.ssl),
+    });
     client = await createConnection(options);
     stage = "database";
     const result = await completeDatabaseSetup(client, { username: input.username.trim(), password: input.password }, hashPassword);
@@ -53,7 +62,6 @@ export async function POST(request: NextRequest) {
     if (error && typeof error === "object" && "setupStage" in error && typeof error.setupStage === "string"
       && ["version", "lock", "migrations", "schema", "admin"].includes(error.setupStage)) stage = error.setupStage;
     const failure = describeSetupFailure(error);
-    const source = process.env.DATABASE_URL ? "DATABASE_URL environment variable" : "databaseUrl in server settings";
     reportServerError(`database-setup-${stage}`, error);
     return authJson({ error: `${failure.message} (${failure.code}; stage: ${stage}; source: ${source})`, code: failure.code, stage }, 503);
   } finally {
