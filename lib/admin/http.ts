@@ -1,10 +1,13 @@
 import { serverConfig } from "@/lib/server-config";
 import "server-only";
 import type { NextRequest } from "next/server";
+import { matchesRequestOrigin } from "./request-origin.mjs";
 
 export function isSameOrigin(request: NextRequest) {
-  const expected = serverConfig.adminOrigin || request.nextUrl.origin;
-  return request.headers.get("origin") === expected;
+  return matchesRequestOrigin(
+    request.headers.get("origin"), request.nextUrl.origin, serverConfig.adminOrigin,
+    process.env.NODE_ENV === "development",
+  );
 }
 
 export function authJson(body: unknown, status = 200, headers: Record<string, string> = {}) {

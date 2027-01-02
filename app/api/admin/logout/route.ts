@@ -9,7 +9,8 @@ export async function POST(request: NextRequest) {
   (await cookies()).set(SESSION_COOKIE, "", {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 0,
   });
-  const response = NextResponse.redirect(new URL("/admin/login", serverConfig.adminOrigin || request.nextUrl.origin), 303);
+  const origin = process.env.NODE_ENV === "development" ? request.nextUrl.origin : serverConfig.adminOrigin || request.nextUrl.origin;
+  const response = NextResponse.redirect(new URL("/admin/login", origin), 303);
   response.headers.set("Cache-Control", "no-store");
   return response;
 }
