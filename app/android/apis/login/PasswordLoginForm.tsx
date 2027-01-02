@@ -2,12 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useExternalEnquiries } from "../EnquiriesProvider";
 import styles from "@/app/admin/login/page.module.css";
 
 export function PasswordLoginForm() {
   const router = useRouter();
-  const { setTable, setRefreshPassword } = useExternalEnquiries();
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -16,26 +14,21 @@ export function PasswordLoginForm() {
     event.preventDefault();
     if (pending) return;
     const form = event.currentTarget;
-    const password = String(new FormData(form).get("password") ?? "");
+    const data = new FormData(form);
+    const username = String(data.get("username") ?? "");
+    const password = String(data.get("password") ?? "");
     setError("");
-    setTable(null);
     setPending(true);
     try {
       const response = await fetch("/api/android/login", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }),
       });
       const result = await response.json();
       if (!response.ok || result.success !== true) {
         setError(result.error || "Unable to sign in. Please try again.");
         return;
       }
-      if (!result.data || !Array.isArray(result.data.headers) || !Array.isArray(result.data.rows)) {
-        setError("The service returned an unexpected response. Please try again.");
-        return;
-      }
       form.reset();
-      setTable(result.data);
-      setRefreshPassword(password);
       router.replace("/android/apis/display_data");
     } catch { setError("Unable to connect. Please try again."); }
     finally { setPending(false); }
@@ -43,6 +36,10 @@ export function PasswordLoginForm() {
 
   return (
     <form action="/api/android/login" method="post" onSubmit={signIn} className={styles.form} aria-busy={pending} aria-describedby={error ? "team-login-error" : undefined}>
+      <div className={styles.field}>
+        <label htmlFor="team-username">Username</label>
+        <input id="team-username" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Enter your admin username" required minLength={3} maxLength={64} pattern="[a-zA-Z0-9_.\-]+" disabled={pending} />
+      </div>
       <div className={styles.field}>
         <label htmlFor="team-password">Password</label>
         <div className={styles.passwordField}>
