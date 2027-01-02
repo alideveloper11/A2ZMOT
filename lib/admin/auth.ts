@@ -1,6 +1,5 @@
 import { serverConfig } from "@/lib/server-config";
 import "server-only";
-import type { RowDataPacket } from "mysql2/promise";
 
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
@@ -23,7 +22,7 @@ export function getAdminConfig() {
   return { secret };
 }
 
-type AdminRecord = RowDataPacket & { id: string; username: string; password_hash: string; is_active: boolean };
+type AdminRecord = { id: string; username: string; password_hash: string; is_active: boolean };
 function credentialVersion(user: AdminRecord) {
   return createHash("sha256").update(`${user.id}:${user.username}:${user.password_hash}`).digest("hex");
 }
@@ -50,10 +49,10 @@ export async function getAdminSession() {
 }
 
 export async function checkAdminCredentials(username: string, password: string) {
-  const [rows] = await getEnquiryPool().execute<AdminRecord[]>(
-    "SELECT id, username, password_hash, is_active FROM users WHERE username = ?", [username],
+  const result = await getEnquiryPool().query<AdminRecord>(
+    "SELECT id, username, password_hash, is_active FROM users WHERE username = $1", [username],
   );
-  const user = rows[0];
+  const user = result.rows[0];
   const passwordMatches = await verifyPassword(password, user?.password_hash || DUMMY_HASH);
   if (!user || !user.is_active || !passwordMatches) return null;
   return { id: user.id, username: user.username, credentialVersion: credentialVersion(user) };
@@ -67,10 +66,10 @@ export async function getAdminUser() {
   if (!session.userId || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(session.userId)
     || !session.expiresAt || session.expiresAt <= Date.now()) return null;
   try {
-    const [rows] = await getEnquiryPool().execute<AdminRecord[]>(
-      "SELECT id, username, password_hash, is_active FROM users WHERE id = ?", [session.userId],
+    const result = await getEnquiryPool().query<AdminRecord>(
+      "SELECT id, username, password_hash, is_active FROM users WHERE id = $1", [session.userId],
     );
-    const user = rows[0];
+    const user = result.rows[0];
     if (!user || !user.is_active || session.credentialVersion !== credentialVersion(user)) return null;
     return { username: user.username };
   } catch { return null; }

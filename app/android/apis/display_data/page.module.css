@@ -26,17 +26,17 @@
 .refreshError { color: #a33535 !important; font-size: 13px; line-height: 1.6; }
 .spinning { animation: refresh-spin 1s linear infinite; }
 @keyframes refresh-spin { to { transform: rotate(360deg); } }
+.passwordDialog { width: min(420px, calc(100% - 32px)); padding: 28px; border: 1px solid #dce7ef; border-radius: 14px; background: #fff; color: #093e5e; box-shadow: 0 20px 60px rgb(9 62 94 / 20%); }
+.passwordDialog::backdrop { background: rgb(9 40 63 / 40%); }
+.passwordDialog h2 { margin: 0 0 10px; font-size: 20px; font-weight: 600; }
+.passwordDialog p { margin: 0 0 22px; color: #758594; font-size: 13px; line-height: 1.7; }
+.passwordDialog label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.passwordDialog input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #d2dee8; border-radius: 8px; color: #193e56; font: inherit; font-size: 16px; }
+.passwordDialog .refreshError { margin-top: 12px; }
 .dialogActions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
 .dialogActions button { min-height: 40px; padding: 10px 14px; border: 1px solid #dce7ef; border-radius: 7px; background: #fff; color: #315a72; font: inherit; font-size: 12px; cursor: pointer; }
 .dialogActions button[type="submit"] { border-color: #087dc1; background: #087dc1; color: #fff; }
 .dialogActions button:disabled { opacity: .55; cursor: wait; }
-.clearDialog { width: min(440px, calc(100% - 32px)); padding: 28px; border: 1px solid #dce7ef; border-radius: 14px; background: #fff; color: #093e5e; box-shadow: 0 20px 60px rgb(9 62 94 / 20%); }
-.clearDialog::backdrop { background: rgb(9 40 63 / 40%); }
-.clearDialog h2 { margin: 0 0 10px; font-size: 20px; font-weight: 600; }
-.clearDialog p { margin: 0; color: #758594; font-size: 13px; line-height: 1.7; }
-.clearDialog .refreshError { margin-top: 12px; }
-.clearDialog .dialogActions button[type="submit"] { border-color: #ad4848; background: #ad4848; }
-.tableActions .clearButton:hover:not(:disabled) { background: #fff4f4; border-color: #ad4848; }
 @media (prefers-reduced-motion: reduce) { .spinning { animation: none; } }
 .tableScroll { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .table { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 13px; }

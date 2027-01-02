@@ -20,14 +20,9 @@ export async function receiveEnquiry(request: Request, source: "api" | "website"
     } else {
       const configured = serverConfig.formsOrigin;
       if (!configured && process.env.NODE_ENV === "production") throw new RequestError(503, "Online enquiries are temporarily unavailable. Please contact the garage.");
-      // Development follows the running app's host/port; production stays pinned
-      // to the configured HTTPS origin.
-      const origin = process.env.NODE_ENV === "development" ? new URL(request.url).origin : configured || new URL(request.url).origin;
-      let parsedOrigin: URL;
-      try { parsedOrigin = new URL(origin); }
-      catch { throw new RequestError(503, "Online enquiries are temporarily unavailable. Please contact the garage."); }
-      if (parsedOrigin.origin !== origin || !["http:", "https:"].includes(parsedOrigin.protocol)
-        || (process.env.NODE_ENV === "production" && parsedOrigin.protocol !== "https:")) throw new RequestError(503, "Online enquiries are temporarily unavailable. Please contact the garage.");
+      const origin = configured || new URL(request.url).origin;
+      const parsedOrigin = new URL(origin);
+      if (parsedOrigin.origin !== origin || (process.env.NODE_ENV === "production" && parsedOrigin.protocol !== "https:")) throw new RequestError(503, "Online enquiries are temporarily unavailable. Please contact the garage.");
       if (request.headers.get("origin") !== origin) return enquiryJson({ error: "Request origin is not allowed." }, 403);
     }
 
