@@ -2,16 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ['b8wdlfv3hm.preview.c35.airoapp.ai'],
-  redirects() {
-    return [
-      { source: "/sevicing", destination: "/services", permanent: true },
-      { source: "/contact", destination: "/contact-us", permanent: true },
-      { source: "/fleet", destination: "/fleet-services", permanent: true },
-      { source: "/appointment", destination: "/contact-us", permanent: true },
-      { source: "/products", destination: "/services", permanent: true },
-      { source: "/bodywork", destination: "/", permanent: true },
-    ];
-  },
+  /* config options here */
   images: {
     qualities: [75, 90],
     localPatterns: [
