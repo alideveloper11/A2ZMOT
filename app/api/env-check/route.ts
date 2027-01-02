@@ -2,11 +2,6 @@ import { connection, NextResponse } from "next/server";
 import { serverConfig } from "@/lib/server-config";
 
 const ENV_KEYS = [
-  "DB_HOST",
-  "DB_PORT",
-  "DB_USER",
-  "DB_PASSWORD",
-  "DB_NAME",
   "DATABASE_URL",
   "ADMIN_SESSION_SECRET",
   "SITE_URL",

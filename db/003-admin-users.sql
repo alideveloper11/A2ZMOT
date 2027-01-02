@@ -1,10 +1,10 @@
+BEGIN;
 CREATE TABLE IF NOT EXISTS users (
-  id char(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
-  username varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE
-    CHECK (username REGEXP '^[a-zA-Z0-9_.-]{3,64}$'),
-  password_hash varchar(168) CHARACTER SET ascii COLLATE ascii_bin NOT NULL
-    CHECK (password_hash REGEXP '^scrypt[$][a-f0-9]{32}[$][a-f0-9]{128}$'),
-  is_active boolean NOT NULL DEFAULT true CHECK (is_active IN (0, 1)),
-  created_at datetime(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
-  updated_at datetime(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3))
-) ENGINE=InnoDB;
+  id uuid PRIMARY KEY,
+  username varchar(64) NOT NULL UNIQUE CHECK (username ~ '^[a-zA-Z0-9_.-]{3,64}$'),
+  password_hash text NOT NULL CHECK (password_hash ~ '^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$'),
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT NOW(),
+  updated_at timestamptz NOT NULL DEFAULT NOW()
+);
+COMMIT;

@@ -12,7 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/mot-test-center",
     "/reviews",
     "/services",
-    "/terms-and-conditions",
   ];
 
   const servicePages = serviceDetailsData.map(
